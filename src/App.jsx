@@ -1,0 +1,235 @@
+import React, { useState, useRef } from 'react'
+import Starfield from './Starfield';
+import './App.css'
+import ImgDark from "./Images/LogiQSyncDark.png"
+import ImgLight from "./Images/LogiQSyncLight.png"
+import LoadingImg from "./Images/loading.png"
+
+export default function App() {
+
+    const [isDarkMode, setIsDarkMode] = useState(true)
+
+    const [arquivo, setArquivo] = useState(null)
+    const [fileName, setFileName] = useState('Nenhum arquivo selecionado')
+    const [hasFile, setHasFile] = useState(false)
+    const fileInputRef = useRef(null)
+
+    const [vaga, setVaga] = useState("")
+    const [resultado, setResultado] = useState("")
+    const [match, setMatch] = useState("--")
+    const [nivel, setNivel] = useState("--")
+
+    // Estado de carregamento (loading)
+    const [loading, setLoading] = useState(false)
+
+    // NOVO ESTADO: Controla qual tela está visível
+    const [showDashboard, setShowDashboard] = useState(false)
+
+    const toggleTheme = () => {
+        setIsDarkMode(!isDarkMode)
+    }
+
+    const handleFileChange = (e) => {
+        const file = e.target.files[0]
+
+        const validTypes = [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ]
+
+        if (file && !validTypes.includes(file.type)) {
+            alert('Por favor, selecione um arquivo PDF ou DOCX.')
+            e.target.value = ''
+            setFileName('Nenhum arquivo selecionado')
+            setHasFile(false)
+            return
+        }
+
+        if (file) {
+            setFileName(file.name)
+            setHasFile(true)
+            setArquivo(file)
+        } else {
+            setFileName('Nenhum arquivo selecionado')
+            setHasFile(false)
+        }
+    }
+
+    const handleFileButtonClick = () => {
+        fileInputRef.current?.click()
+    }
+
+    async function enviarDados() {
+
+        if (!arquivo || !vaga) {
+            alert("Envie o currículo e a descrição da vaga");
+            return;
+        }
+
+        // ativa loading
+        setLoading(true);
+
+        // deixa o React renderizar ANTES do fetch travar
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        const formData = new FormData();
+        formData.append("curriculo", arquivo);
+        formData.append("vaga", vaga);
+
+        try {
+            const response = await fetch("http://localhost:3000/enviarDados", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            setResultado(data.analise);
+            setMatch(data.match);
+
+            setShowDashboard(true);
+
+        } catch (error) {
+            console.error(error);
+            alert("Erro ao conectar com o servidor.");
+        }
+
+        setLoading(false);
+    }
+
+    return (
+        <div className={isDarkMode ? 'dark-mode' : 'light-mode'}>
+            <Starfield />
+            <div className="app-container">
+                {loading && (
+                    <div
+                        className="loading-overlay"
+                        style={{
+                            backgroundImage: `url(${LoadingImg})`,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                        }}
+                    >
+                        <div className="loading-wave" aria-hidden="true" />
+                        <div className="loading-card">
+                            <div className="loading-spinner" aria-label="Carregando">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                            <p>Analisando dados...</p>
+                        </div>
+                    </div>
+                )}
+                <header className="header">
+                    <img className="logo" src={isDarkMode ? ImgLight : ImgDark} alt="LogiQ Sync Logo" />
+                    <button id="theme-toggle" onClick={toggleTheme}>
+                        {isDarkMode ? 'Modo Claro' : 'Modo Escuro'}
+                    </button>
+                </header>
+
+                <main className="main-content">
+
+                    {/* Renderização Condicional: Se showDashboard for FALSE, mostra os inputs */}
+                    {!showDashboard ? (
+                        <section className="input-section centered-view">
+                            <h3>Entrada de Dados</h3>
+
+                            <div className="field-group">
+                                <label>Seu Currículo</label>
+                                <div className="file-input-wrapper">
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".pdf, .doc, .docx"
+                                        className="file-input"
+                                        onChange={handleFileChange}
+                                    />
+
+                                    <div
+                                        className={`custom-file-button ${hasFile ? 'has-file' : ''}`}
+                                        onClick={handleFileButtonClick}
+                                    >
+                                        <div className="button-content">
+                                            {hasFile ? (
+                                                /* Ícone de Verificado (Check) */
+                                                <svg className="upload-icon success" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                                </svg>
+                                            ) : (
+                                                /* Ícone de Upload Original */
+                                                <svg className="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                                </svg>
+                                            )}
+                                            <span className="button-text">
+                                                {hasFile ? 'Currículo Pronto!' : 'Escolher Arquivo'}
+                                            </span>
+                                        </div>
+                                        <span className={`file-name ${hasFile ? 'active' : ''}`}>
+                                            {fileName}
+                                        </span>
+                                    </div>
+                                </div>
+                                <h6>Insira apenas Arquivos .pdf e .docx</h6>
+                            </div>
+
+                            <div className="field-group">
+                                <label>Descrição da Vaga</label>
+                                <textarea
+                                    placeholder="Cole os requisitos da vaga ou link..."
+                                    rows="8"
+                                    onChange={(e) => setVaga(e.target.value)}
+                                />
+                            </div>
+
+                            <button className="btn-analyze" onClick={enviarDados}>
+                                Iniciar Sincronização
+                            </button>
+                        </section>
+                    ) : (
+
+                        /* Se showDashboard for TRUE, mostra o Dashboard e o Chat */
+                        <section className="display-section centered-view">
+                            <h4>DashBoard</h4>
+                            <div className="dashboard-summary">
+                                <div className="mini-card">
+                                    <span className="label">Match:</span>
+                                    <span className="value match">{match}</span>
+                                </div>
+                                <div className="mini-card">
+                                    <span className="label">Nível:</span>
+                                    <span className="value seniority">{nivel}</span>
+                                </div>
+                                <div className="mini-feedback">
+                                    <p>{resultado ? resultado : "Nenhuma análise realizada ainda."}</p>
+                                </div>
+                            </div>
+
+                            <div className="chat-container primary-focus">
+                                <div className="chat-header">
+                                    <h4>Mentor LogiQ (IA)</h4>
+                                    <span className="status-online">Online</span>
+                                </div>
+                                <div className="chat-messages">
+                                    <p className="msg-ai"><strong>LogiQ Mentor:</strong> Olá! Analisei seu perfil. Como posso ajudar na sua preparação hoje?</p>
+                                </div>
+                                <div className="chat-input-area">
+                                    <input
+                                        type="text"
+                                        className="chat-input"
+                                        placeholder="Digite sua dúvida técnica ou peça dicas para a vaga..."
+                                    />
+                                    <button className="btn-send">Enviar</button>
+                                </div>
+                            </div>
+                        </section>
+                    )}
+                </main>
+            </div>
+        </div>
+    )
+}
