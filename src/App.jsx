@@ -6,6 +6,12 @@ import ImgLight from "./Images/LogiQSyncLight.png"
 import LoadingImg from "./Images/loading.png"
 
 export default function App() {
+    const loadingMessages = [
+        "Analisando currículo...",
+        "Comparando com requisitos...",
+        "Processando resultados...",
+        "Finalizando análise..."
+    ]
 
     const [isDarkMode, setIsDarkMode] = useState(true)
 
@@ -21,13 +27,26 @@ export default function App() {
 
     // Estado de carregamento (loading)
     const [loading, setLoading] = useState(false)
+    const [loadingStage, setLoadingStage] = useState(0)
 
     // NOVO ESTADO: Controla qual tela está visível
     const [showDashboard, setShowDashboard] = useState(false)
 
+
+
     const toggleTheme = () => {
         setIsDarkMode(!isDarkMode)
     }
+    // Efeito para animar as etapas de loading
+    React.useEffect(() => {
+        if (!loading) return
+
+        const interval = setInterval(() => {
+            setLoadingStage(prev => (prev + 1) % loadingMessages.length)
+        }, 1500)
+
+        return () => clearInterval(interval)
+    }, [loading, loadingMessages.length])
 
     const handleFileChange = (e) => {
         const file = e.target.files[0]
@@ -66,9 +85,8 @@ export default function App() {
             alert("Envie o currículo e a descrição da vaga");
             return;
         }
-
-        // ativa loading
         setLoading(true);
+        setLoadingStage(0);
 
         // deixa o React renderizar ANTES do fetch travar
         await new Promise(resolve => setTimeout(resolve, 50));
@@ -99,7 +117,7 @@ export default function App() {
     }
 
     return (
-        <div className={isDarkMode ? 'dark-mode' : 'light-mode'}>
+        <div className={`${isDarkMode ? 'dark-mode' : 'light-mode'} `}>
             <Starfield />
             <div className="app-container">
                 {loading && (
@@ -118,7 +136,7 @@ export default function App() {
                                 <span></span>
                                 <span></span>
                             </div>
-                            <p>Analisando dados...</p>
+                            <p>{loadingMessages[loadingStage]}</p>
                         </div>
                     </div>
                 )}
