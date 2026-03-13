@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
 import Starfield from './Starfield';
+import BlackStarfield from './BlackStarfield';
 import './App.css'
 import ImgDark from "./Images/LogiQSyncDark.png"
 import ImgLight from "./Images/LogiQSyncLight.png"
@@ -24,6 +25,7 @@ export default function App() {
     const [resultado, setResultado] = useState("")
     const [match, setMatch] = useState("--")
     const [nivel, setNivel] = useState("--")
+    const [errorMessage, setErrorMessage] = useState("")
 
     // Estado de carregamento (loading)
     const [loading, setLoading] = useState(false)
@@ -58,10 +60,11 @@ export default function App() {
         ]
 
         if (file && !validTypes.includes(file.type)) {
-            alert('Por favor, selecione um arquivo PDF ou DOCX.')
+            setErrorMessage('Por favor, selecione um arquivo PDF ou DOCX.')
             e.target.value = ''
             setFileName('Nenhum arquivo selecionado')
             setHasFile(false)
+            setArquivo(null)
             return
         }
 
@@ -69,9 +72,11 @@ export default function App() {
             setFileName(file.name)
             setHasFile(true)
             setArquivo(file)
+            setErrorMessage('')
         } else {
             setFileName('Nenhum arquivo selecionado')
             setHasFile(false)
+            setArquivo(null)
         }
     }
 
@@ -80,11 +85,16 @@ export default function App() {
     }
 
     async function enviarDados() {
-
-        if (!arquivo || !vaga) {
-            alert("Envie o currículo e a descrição da vaga");
+        if (!arquivo) {
+            setErrorMessage("Por favor, coloque o arquivo.");
             return;
         }
+        if (!vaga) {
+            setErrorMessage("Por favor, insira a descrição da vaga.");
+            return;
+        }
+
+        setErrorMessage("");
         setLoading(true);
         setLoadingStage(0);
 
@@ -96,7 +106,7 @@ export default function App() {
         formData.append("vaga", vaga);
 
         try {
-            const response = await fetch("http://localhost:3000/enviarDados", {
+            const response = await fetch("http://192.168.3.167:3000/teste/sendInfoAnalytics", {
                 method: "POST",
                 body: formData
             });
@@ -105,12 +115,12 @@ export default function App() {
 
             setResultado(data.analise);
             setMatch(data.match);
-
+            setNivel(data.nivel || "--");
             setShowDashboard(true);
 
         } catch (error) {
             console.error(error);
-            alert("Erro ao conectar com o servidor.");
+            setErrorMessage("Erro de conexão: não foi possível chegar ao servidor. Tente novamente mais tarde.");
         }
 
         setLoading(false);
@@ -118,7 +128,7 @@ export default function App() {
 
     return (
         <div className={`${isDarkMode ? 'dark-mode' : 'light-mode'} `}>
-            <Starfield />
+            {isDarkMode ? <Starfield /> : <BlackStarfield />}
             <div className="app-container">
                 {loading && (
                     <div
@@ -198,11 +208,15 @@ export default function App() {
                             <div className="field-group">
                                 <label>Descrição da Vaga</label>
                                 <textarea
-                                    placeholder="Cole os requisitos da vaga ou link..."
+                                    placeholder="Cole os requisitos da vaga..."
                                     rows="8"
                                     onChange={(e) => setVaga(e.target.value)}
                                 />
                             </div>
+
+                            {errorMessage && (
+                                <div className="error-message">{errorMessage}</div>
+                            )}
 
                             <button className="btn-analyze" onClick={enviarDados}>
                                 Iniciar Sincronização
