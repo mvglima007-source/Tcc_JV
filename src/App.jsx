@@ -24,7 +24,6 @@ export default function App() {
     const [vaga, setVaga] = useState("")
     const [resultado, setResultado] = useState("")
     const [match, setMatch] = useState("--")
-    const [nivel, setNivel] = useState("--")
     const [errorMessage, setErrorMessage] = useState("")
 
     // Estado de carregamento (loading)
@@ -84,6 +83,16 @@ export default function App() {
         fileInputRef.current?.click()
     }
 
+    const handleRemoveFile = () => {
+        setArquivo(null)
+        setFileName('Nenhum arquivo selecionado')
+        setHasFile(false)
+        setErrorMessage('')
+        if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+        }
+    }
+
     async function enviarDados() {
         if (!arquivo) {
             setErrorMessage("Por favor, coloque o arquivo.");
@@ -98,24 +107,24 @@ export default function App() {
         setLoading(true);
         setLoadingStage(0);
 
-        // deixa o React renderizar ANTES do fetch travar
-        await new Promise(resolve => setTimeout(resolve, 50));
 
         const formData = new FormData();
-        formData.append("curriculo", arquivo);
-        formData.append("vaga", vaga);
+        formData.append("portifolio", arquivo);
+        formData.append("descVaga", vaga);
+        
 
         try {
-            const response = await fetch("http://192.168.3.167:3000/teste/sendInfoAnalytics", {
+            const response = await fetch("http://localhost:3000/sendInfoAnalytics", {
                 method: "POST",
                 body: formData
             });
 
             const data = await response.json();
+            localStorage.setItem('chatId', data.uuid);
 
-            setResultado(data.analise);
-            setMatch(data.match);
-            setNivel(data.nivel || "--");
+
+            setResultado(data.responseGemini.resumo);
+            setMatch(data.responseGemini.match_score);
             setShowDashboard(true);
 
         } catch (error) {
@@ -201,6 +210,16 @@ export default function App() {
                                             {fileName}
                                         </span>
                                     </div>
+
+                                    {hasFile && (
+                                        <button
+                                            type="button"
+                                            className="clear-file-button"
+                                            onClick={handleRemoveFile}
+                                        >
+                                            Remover arquivo
+                                        </button>
+                                    )}
                                 </div>
                                 <h6>Insira apenas Arquivos .pdf e .docx</h6>
                             </div>
@@ -231,10 +250,6 @@ export default function App() {
                                 <div className="mini-card">
                                     <span className="label">Match:</span>
                                     <span className="value match">{match}</span>
-                                </div>
-                                <div className="mini-card">
-                                    <span className="label">Nível:</span>
-                                    <span className="value seniority">{nivel}</span>
                                 </div>
                                 <div className="mini-feedback">
                                     <p>{resultado ? resultado : "Nenhuma análise realizada ainda."}</p>

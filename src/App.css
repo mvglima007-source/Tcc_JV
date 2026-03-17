@@ -188,10 +188,6 @@ textarea, .file-input {
 
 
 
-
-
-
-
 /* persolanização de input */
 /* Esconder o input real */
 .file-input {
@@ -207,6 +203,23 @@ textarea, .file-input {
   position: relative;
   width: 100%;
   margin-bottom: 8px;
+}
+
+.clear-file-button {
+  margin-top: 10px;
+  background: var(--primary);
+  border: 1px solid rgba(99, 102, 241, 0.8);
+  color: white;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-align: center;
+  font-weight: 600;
+}
+
+.clear-file-button:hover {
+  background: rgba(99, 102, 241, 0.9);
 }
 
 /* Botão customizado */
@@ -512,14 +525,14 @@ textarea, .file-input {
 .loading-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
-  background-blend-mode: overlay;
+  background: rgba(0, 0, 0, 0.35); /* menos opaco para não esconder completamente as estrelas */
+  background-blend-mode: normal;
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 1rem;
   z-index: 99999;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(4px);
   pointer-events: all;
   overflow: hidden;
 }

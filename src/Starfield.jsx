@@ -55,24 +55,44 @@ const Starfield = () => {
 
     camera.position.z = 0; // Câmera no centro
 
+    const clock = new THREE.Clock();
+    const speedUnitsPerSecond = 80; // ajusta a velocidade global (mais baixo = mais lento)
+
     const animate = () => {
       requestAnimationFrame(animate);
+
+      let delta = clock.getDelta(); // tempo em segundos desde o último frame
+      // Protege contra frames muito grandes (ex: Alt+Tab lose/ganho de foco)
+      if (delta > 0.08) delta = 0.08;
+      const movement = speedUnitsPerSecond * delta;
 
       const posAttribute = starGeometry.getAttribute('position');
       
       for (let i = 0; i < starCount; i++) {
-        // Pegamos a posição Z atual da estrela
+        // Pegamos a posição atual da estrela
+        let x = posAttribute.getX(i);
+        let y = posAttribute.getY(i);
         let z = posAttribute.getZ(i);
 
         // Movemos a estrela em direção à câmera (sentido positivo do Z)
-        z += 2.5; 
+        z += movement;
 
-        // SE A ESTRELA PASSOU DA CÂMERA (z > 0)
-        // Jogamos ela lá para o fundo (-1000) para recomeçar a viagem
+        // Pequeno desvio vertical para fluxo mais natural
+        // (ajusta o movimento perceptual, evita artefatos de agrupamento na borda)
+        y -= movement * 0.05;
+
+        // Reseta as estrelas que passaram da câmera para o fundo
         if (z > 0) {
           z = -1000;
+          x = (Math.random() - 0.5) * 2000;
+          y = (Math.random() - 0.5) * 2000;
         }
 
+        // Keep na faixa de Y para o fluxo vertical não sair do range
+        if (y < -1000) y = 1000;
+
+        posAttribute.setX(i, x);
+        posAttribute.setY(i, y);
         posAttribute.setZ(i, z);
       }
 

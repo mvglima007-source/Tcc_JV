@@ -53,14 +53,35 @@ const BlackStarfield = () => {
 
     camera.position.z = 0;
 
+    const clock = new THREE.Clock();
+    const speedUnitsPerSecond = 80; // ajusta a velocidade global (mais baixo = mais lento)
+
     const animate = () => {
       requestAnimationFrame(animate);
 
+      let delta = clock.getDelta();
+      if (delta > 0.08) delta = 0.08;
+      const movement = speedUnitsPerSecond * delta;
+
       const posAttribute = starGeometry.getAttribute('position');
       for (let i = 0; i < starCount; i++) {
+        let x = posAttribute.getX(i);
+        let y = posAttribute.getY(i);
         let z = posAttribute.getZ(i);
-        z += 2.5;
-        if (z > 0) z = -1000;
+
+        z += movement;
+        y -= movement * 0.05;
+
+        if (z > 0) {
+          z = -1000;
+          x = (Math.random() - 0.5) * 2000;
+          y = (Math.random() - 0.5) * 2000;
+        }
+
+        if (y < -1000) y = 1000;
+
+        posAttribute.setX(i, x);
+        posAttribute.setY(i, y);
         posAttribute.setZ(i, z);
       }
 
