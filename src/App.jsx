@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import Starfield from './Starfield';
 import BlackStarfield from './BlackStarfield';
 import './App.css'
@@ -6,7 +6,102 @@ import ImgDark from "./Images/LogiQSyncDark.png"
 import ImgLight from "./Images/LogiQSyncLight.png"
 import LoadingImg from "./Images/loading.png"
 
+
 export default function App() {
+
+    async function sendPrompt() {
+        const promptText = "Qual seria a melhor estrategia para melhorar?";
+
+        setMessages(prev => [
+            ...prev,
+            { role: "user", content: promptText }
+        ]);
+
+        const response = await fetch("http://192.168.3.179:3000/sendPrompt", {
+            method: "POST",
+            body: JSON.stringify({ prompt: promptText }),
+            headers: {
+                "Content-Type": "application/json",
+                "NumberChat": localStorage.getItem('chatId')
+            }
+        });
+
+        const data = await response.json();
+
+        function extractJSON(raw) {
+            if (!raw) throw new Error("Resposta vazia");
+
+            const match = raw.match(/\{[\s\S]*\}/);
+
+            if (!match) {
+                console.error("Resposta inválida:", raw);
+                throw new Error("JSON não encontrado");
+            }
+
+            return JSON.parse(match[0]);
+        }
+
+        try {
+            const parsed = extractJSON(data.responseGemini);
+
+            setMessages(prev => [
+                ...prev,
+                {
+                    role: "assistant",
+                    content: parsed.resposta
+                }
+            ]);
+
+        } catch (err) {
+            console.error("Erro ao fazer parse:", err);
+        }
+    }
+
+    const [analiseExistente, setAnaliseExistente] = useState(false);
+    useEffect(() => {
+        async function verificarChat() {
+            try {
+                const response = await fetch("http://192.168.3.179:3000/getChat", {
+                    method: "GET",
+                    headers: {
+                        "NumberChat": localStorage.getItem('chatId')
+                    }
+                });
+
+                if (!response.ok) {
+                    console.warn("Servidor retornou erro:", response.status);
+                    setAnaliseExistente(false);
+                    setShowDashboard(false);
+                    return;
+                }
+
+                const data = await response.json();
+
+                setAnaliseExistente(true);
+                setShowDashboard(true);
+
+                const resolvedMatch = data.match ?? data.responseGemini?.match_score ?? "--";
+                const resolvedResumo = data.resumo ?? data.responseGemini?.resumo ?? "";
+                setMatch(resolvedMatch);
+                setResultado(resolvedResumo);
+
+            } catch (error) {
+                console.error("Erro ao verificar chat:", error);
+                setAnaliseExistente(false);
+                setShowDashboard(false);
+            }
+        }
+
+        verificarChat();
+    }, []);
+    function ResetarChat() {
+        localStorage.removeItem('chatId');
+        setAnaliseExistente(false);
+        setShowDashboard(false);
+    }
+
+
+
     const loadingMessages = [
         "Analisando currículo...",
         "Comparando com requisitos...",
@@ -25,6 +120,8 @@ export default function App() {
     const [resultado, setResultado] = useState("")
     const [match, setMatch] = useState("--")
     const [errorMessage, setErrorMessage] = useState("")
+
+    const [messages, setMessages] = useState([]);
 
     // Estado de carregamento (loading)
     const [loading, setLoading] = useState(false)
@@ -111,28 +208,38 @@ export default function App() {
         const formData = new FormData();
         formData.append("portifolio", arquivo);
         formData.append("descVaga", vaga);
-        
+
 
         try {
-            const response = await fetch("http://localhost:3000/sendInfoAnalytics", {
+            const response = await fetch("http://192.168.3.179:3000/sendInfoAnalytics", {
                 method: "POST",
                 body: formData
             });
 
+            if (!response.ok) {
+                const text = await response.text();
+                console.warn("Falha no envio: ", response.status, text);
+                setErrorMessage("Erro do servidor ao enviar dados. Tente novamente mais tarde.");
+                setLoading(false);
+                return;
+            }
+
             const data = await response.json();
-            localStorage.setItem('chatId', data.uuid);
+            localStorage.setItem('chatId', data.uuid || "");
 
-
-            setResultado(data.responseGemini.resumo);
-            setMatch(data.responseGemini.match_score);
+            const resolvedMatch = data.match ?? data.responseGemini?.match_score ?? "--";
+            const resolvedResumo = data.resumo ?? data.responseGemini?.resumo ?? "Não foi possível gerar o resumo.";
+            setMatch(resolvedMatch);
+            setResultado(resolvedResumo);
             setShowDashboard(true);
+            setAnaliseExistente(true);
 
         } catch (error) {
             console.error(error);
             setErrorMessage("Erro de conexão: não foi possível chegar ao servidor. Tente novamente mais tarde.");
+        } finally {
+            setLoading(false);
         }
-
-        setLoading(false);
     }
 
     return (
@@ -245,6 +352,9 @@ export default function App() {
 
                         /* Se showDashboard for TRUE, mostra o Dashboard e o Chat */
                         <section className="display-section centered-view">
+                            <button className="btn-clear" onClick={ResetarChat}>
+                                Limpar análise
+                            </button>
                             <h4>DashBoard</h4>
                             <div className="dashboard-summary">
                                 <div className="mini-card">
@@ -262,7 +372,17 @@ export default function App() {
                                     <span className="status-online">Online</span>
                                 </div>
                                 <div className="chat-messages">
-                                    <p className="msg-ai"><strong>LogiQ Mentor:</strong> Olá! Analisei seu perfil. Como posso ajudar na sua preparação hoje?</p>
+                                    {messages.map((msg, index) => (
+                                        <div
+                                            key={index}
+                                            className={msg.role === "user" ? "msg-user" : "msg-ai"}
+                                        >
+                                            <strong>
+                                                {msg.role === "user" ? "Você:" : "LogiQ Mentor:"}
+                                            </strong>{" "}
+                                            {msg.content}
+                                        </div>
+                                    ))}
                                 </div>
                                 <div className="chat-input-area">
                                     <input
@@ -270,7 +390,7 @@ export default function App() {
                                         className="chat-input"
                                         placeholder="Digite sua dúvida técnica ou peça dicas para a vaga..."
                                     />
-                                    <button className="btn-send">Enviar</button>
+                                    <button className="btn-send" onClick={() => sendPrompt()}>Enviar</button>
                                 </div>
                             </div>
                         </section>
